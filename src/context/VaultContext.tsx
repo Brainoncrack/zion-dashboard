@@ -61,8 +61,8 @@ export const VaultProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   
   // Initialize state with default mock values
   const [state, setState] = useState<VaultState>({
-    balance: 15000000000n, // Initial balance: 1500 XLM (mock)
-    totalShares: 100000n,
+    balance: BigInt(15000000000), // Initial balance: 1500 XLM (mock)
+    totalShares: BigInt(100000),
     isLoading: false,
     isRefreshing: false,
     error: null,
@@ -111,7 +111,7 @@ export const VaultProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       fetchVaultData(true);
     } else {
       // Reset state when disconnected
-      setState(prev => ({ ...prev, balance: 0n, totalShares: 0n }));
+      setState(prev => ({ ...prev, balance: BigInt(0), totalShares: BigInt(0) }));
     }
   }, [isConnected, fetchVaultData]);
 

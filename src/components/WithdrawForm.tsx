@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useVault } from '@/hooks/useVault';
 import { ArrowDownCircle, Loader2 } from 'lucide-react';
+import { formatAtomicXlm, validateXlmAmount } from '@/utils/amountValidation';
 
 /**
  * WithdrawForm Component
@@ -14,15 +15,18 @@ export const WithdrawForm: React.FC = () => {
   
   // Destructure required actions and state from the vault hook
   const { withdraw, isLoading, balance } = useVault();
+  const validation = validateXlmAmount(amount, { maxAtomicAmount: balance });
+  const showError = amount.trim().length > 0 && !validation.isValid;
+  const amountHelperId = 'withdraw-amount-helper';
+  const amountErrorId = 'withdraw-amount-error';
+  const submitDisabled = isLoading || !validation.isValid;
 
   /**
    * Sets the input amount to the user's total vault balance.
    * Converts from atomic units back to decimal XLM.
    */
   const handleMax = () => {
-    // Convert BigInt balance (7 decimals) to a standard number/string
-    const decimalBalance = Number(balance) / 10000000;
-    setAmount(decimalBalance.toString());
+    setAmount(formatAtomicXlm(balance));
   };
 
   /**
@@ -34,15 +38,11 @@ export const WithdrawForm: React.FC = () => {
     // Stop form from refreshing the page
     e.preventDefault();
     
-    // Validate that amount is present and numeric
-    if (!amount || isNaN(Number(amount))) return;
+    if (!validation.isValid) return;
     
     try {
-      // Calculate atomic amount (BigInt) to ensure precision for blockchain transaction
-      const atomicAmount = BigInt(Math.floor(Number(amount) * 10000000));
-      
       // Call the withdrawal function from VaultContext
-      await withdraw(atomicAmount);
+      await withdraw(validation.atomicAmount);
       
       // Reset input on successful withdrawal
       setAmount('');
@@ -91,9 +91,13 @@ export const WithdrawForm: React.FC = () => {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
-              step="0.01"
+              step="0.0000001"
               min="0"
-              className="input pr-16 focus:ring-protox-accent/20 transition-all"
+              aria-describedby={`${amountHelperId}${showError ? ` ${amountErrorId}` : ''}`}
+              aria-invalid={showError}
+              className={`input pr-16 focus:ring-protox-accent/20 transition-all ${
+                showError ? 'border-red-300 bg-red-50/50 focus:border-red-400 focus:ring-red-100' : ''
+              }`}
               required
             />
             {/* Currency suffix badge */}
@@ -101,12 +105,20 @@ export const WithdrawForm: React.FC = () => {
               XLM
             </div>
           </div>
+          <p id={amountHelperId} className="text-xs text-slate-400">
+            Available: {formatAtomicXlm(balance)} XLM. Use up to 7 decimal places.
+          </p>
+          {showError && (
+            <p id={amountErrorId} className="text-xs font-medium text-red-600" role="alert">
+              {validation.error}
+            </p>
+          )}
         </div>
 
         {/* Action button using outline variant */}
         <button
           type="submit"
-          disabled={isLoading || !amount}
+          disabled={submitDisabled}
           className="btn-outline w-full flex justify-center items-center space-x-2 py-3 disabled:cursor-not-allowed"
         >
           {isLoading ? (

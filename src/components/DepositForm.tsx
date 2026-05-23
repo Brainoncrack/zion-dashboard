@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useVault } from '@/hooks/useVault';
 import { ArrowUpCircle, Loader2 } from 'lucide-react';
+import { validateXlmAmount } from '@/utils/amountValidation';
 
 /**
  * DepositForm Component
@@ -14,6 +15,11 @@ export const DepositForm: React.FC = () => {
   
   // Access vault actions and state via custom hook
   const { deposit, isLoading } = useVault();
+  const validation = validateXlmAmount(amount);
+  const showError = amount.trim().length > 0 && !validation.isValid;
+  const amountHelperId = 'deposit-amount-helper';
+  const amountErrorId = 'deposit-amount-error';
+  const submitDisabled = isLoading || !validation.isValid;
 
   /**
    * Handles the form submission event.
@@ -24,16 +30,11 @@ export const DepositForm: React.FC = () => {
     // Prevent default form submission behavior (page refresh)
     e.preventDefault();
     
-    // Basic validation: ensure amount is present and is a valid number
-    if (!amount || isNaN(Number(amount))) return;
+    if (!validation.isValid) return;
     
     try {
-      // Convert the decimal XLM amount to atomic units (7 decimal places)
-      // Example: 1.5 XLM -> 15,000,000 atomic units
-      const atomicAmount = BigInt(Math.floor(Number(amount) * 10000000));
-      
       // Execute the deposit transaction
-      await deposit(atomicAmount);
+      await deposit(validation.atomicAmount);
       
       // Clear the input field upon successful submission
       setAmount('');
@@ -71,9 +72,13 @@ export const DepositForm: React.FC = () => {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
-              step="0.01"
+              step="0.0000001"
               min="0"
-              className="input pr-16 focus:ring-protox-primary/20 transition-all"
+              aria-describedby={`${amountHelperId}${showError ? ` ${amountErrorId}` : ''}`}
+              aria-invalid={showError}
+              className={`input pr-16 focus:ring-protox-primary/20 transition-all ${
+                showError ? 'border-red-300 bg-red-50/50 focus:border-red-400 focus:ring-red-100' : ''
+              }`}
               required
             />
             {/* Currency suffix badge */}
@@ -81,12 +86,20 @@ export const DepositForm: React.FC = () => {
               XLM
             </div>
           </div>
+          <p id={amountHelperId} className="text-xs text-slate-400">
+            Use up to 7 decimal places, e.g. 25.5 XLM.
+          </p>
+          {showError && (
+            <p id={amountErrorId} className="text-xs font-medium text-red-600" role="alert">
+              {validation.error}
+            </p>
+          )}
         </div>
 
         {/* Action button with loading state */}
         <button
           type="submit"
-          disabled={isLoading || !amount}
+          disabled={submitDisabled}
           className="btn-primary w-full flex justify-center items-center space-x-2 py-3 disabled:cursor-not-allowed"
         >
           {isLoading ? (
